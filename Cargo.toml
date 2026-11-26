@@ -1,0 +1,11 @@
+[package]
+name = "java_module_booter"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+time = { version = "0.3", features = ["local-offset", "formatting", "macros"] }
+windows-sys = { version = "0.61.*", features = ["Win32_System_LibraryLoader"] }
