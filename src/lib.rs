@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::ffi::{CStr, c_char, c_void};
+use std::process::Command;
 use std::time::Duration;
 use time::OffsetDateTime;
 use time::macros::format_description;
@@ -38,10 +39,17 @@ pub extern "system" fn Agent_OnLoad(
     for arg in args.split(';') {
         let mut kv = arg.splitn(2, '=');
         match (kv.next(), kv.next()) {
-            (Some(path), Some(delay)) if !path.is_empty() => {
+            (Some("SKIF"), _) => {
+                log(&format!("Starting Special K Global Injector"));
+                _ = Command::new("SKIF")
+                    .args(&["Start", "Temp", "ServiceMode"])
+                    .spawn()
+                    .inspect_err(|e| log(&format!("Global Injector failed to start, reason: {e}")));
+            }
+            (Some(path), Some(delay)) if !delay.starts_with('-') => {
                 module.push((
-                    path.trim_matches('"').trim().to_owned(),
-                    delay.parse::<u64>().unwrap_or_else(|e| {
+                    path.trim().trim_matches('"').trim().to_owned(),
+                    delay.trim().parse::<u64>().unwrap_or_else(|e| {
                         log(&format!(
                             "Delay parse for {path} failed: {e}, will inject immediately"
                         ));
