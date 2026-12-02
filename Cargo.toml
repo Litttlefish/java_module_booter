@@ -9,3 +9,9 @@ crate-type = ["cdylib"]
 [dependencies]
 time = { version = "0.3", features = ["local-offset", "formatting", "macros"] }
 windows-sys = { version = "0.61.*", features = ["Win32_System_LibraryLoader"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = "symbols"
+panic = "abort"

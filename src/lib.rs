@@ -1,10 +1,7 @@
-use std::borrow::Cow;
 use std::ffi::{CStr, c_char, c_void};
 use std::process::Command;
 use std::time::Duration;
-use time::OffsetDateTime;
-use time::macros::format_description;
-use windows_sys::Win32::System::LibraryLoader::LoadLibraryA;
+use time::{OffsetDateTime, macros::format_description};
 
 fn log(msg: &str) {
     println!(
@@ -29,7 +26,7 @@ pub extern "system" fn Agent_OnLoad(
     log("Loading module(s)");
 
     let args = if options.is_null() {
-        Cow::from(String::new())
+        std::borrow::Cow::from(String::new())
     } else {
         unsafe { CStr::from_ptr(options) }.to_string_lossy()
     };
@@ -66,7 +63,9 @@ pub extern "system" fn Agent_OnLoad(
             log(&format!("{module} will load after {delay}ms"));
             std::thread::sleep(Duration::from_millis(delay));
             module.push('\0');
-            let h = unsafe { LoadLibraryA(module.as_ptr().cast()) };
+            let h = unsafe {
+                windows_sys::Win32::System::LibraryLoader::LoadLibraryA(module.as_ptr().cast())
+            };
             module.pop();
             if h.is_null() {
                 log(&format!(
