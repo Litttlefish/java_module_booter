@@ -51,6 +51,9 @@ pub extern "system" fn Agent_OnLoad(
     for arg in args.split(';') {
         let mut kv = arg.splitn(2, '@');
         match (kv.next(), kv.next()) {
+            (Some(""), _) => {
+                continue;
+            }
             (Some("SKIF"), _) => {
                 log(&format!("Starting Special K Global Injector"));
                 _ = Command::new("SKIF")
