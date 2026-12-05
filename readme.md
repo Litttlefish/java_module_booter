@@ -10,6 +10,20 @@
  -agentpath:<本模块路径>=<模块路径1>@[等待时间1];<模块路径2>@[等待时间2];...
 ```
 
+## 执行顺序
+
+理解下面两点，才能正确写出多模块配置：
+
+1. 不写等待时间的模块（无 @）是同步阻塞加载，在 JVM 初始化前、按其在参数中出现的顺序依次 LoadLibrary 完成。即使它写在带 @ 的模块后面，也会先于这些模块被加载。
+
+2. 带等待时间的模块（有 @）是各自独立的异步线程，在 Agent_OnLoad 返回后由 JVM 继续初始化，各线程 sleep 指定的毫秒数后加载。多个 @delay 是并行等待，不是串行。
+
+如a@1000;b@1000 将会几乎同时加载，而不是 a 加载完再等 b。
+
+因此 a.dll@5000;b.dll 的实际执行顺序是：先同步加载 b.dll，再在 5 秒后加载 a.dll，与书写顺序相反。
+
+@0 表示在 JVM 初始化后异步立即注入（仍然走 spawn 线程，只是不 sleep）；而"不加 @"是在 JVM 初始化前同步阻塞加载，两者是不同机制，@0 并非"比无 @ 更早"。
+
 ## 语法解释
 
 -agentpath: JVM参数
@@ -65,7 +79,7 @@
 - SKIF：启动 Special K 全局注入器
 
 ```text
--agentpath:C:\tools\booter.dll="C:\Program Files\SomeMod\hook.dll"@1500
+-agentpath:C:\tools\booter.dll=SKIF;C:\mods\logger.dll@10000
 ```
 
 说明：SKIF 后无需等待时间，模块将尝试启动 Special K 的全局注入器；可与普通模块混用。
