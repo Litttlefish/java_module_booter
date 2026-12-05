@@ -17,6 +17,21 @@ fn log(msg: &str) {
     );
 }
 
+fn load(mut module: String) {
+    module.push('\0');
+    let h =
+        unsafe { windows_sys::Win32::System::LibraryLoader::LoadLibraryA(module.as_ptr().cast()) };
+    module.pop();
+    if h.is_null() {
+        log(&format!(
+            "LoadLibrary failed for {module}: {}",
+            std::io::Error::last_os_error()
+        ));
+    } else {
+        log(&format!("Module {module} loaded, handle: {h:p}"));
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Agent_OnLoad(
     _vm: *mut c_void,
@@ -34,7 +49,7 @@ pub extern "system" fn Agent_OnLoad(
     let mut module = Vec::new();
 
     for arg in args.split(';') {
-        let mut kv = arg.splitn(2, '=');
+        let mut kv = arg.splitn(2, '@');
         match (kv.next(), kv.next()) {
             (Some("SKIF"), _) => {
                 log(&format!("Starting Special K Global Injector"));
@@ -43,6 +58,7 @@ pub extern "system" fn Agent_OnLoad(
                     .spawn()
                     .inspect_err(|e| log(&format!("Global Injector failed to start, reason: {e}")));
             }
+            (Some("-SKIF"), _) => (),
             (Some(path), Some(delay)) if !delay.starts_with('-') => {
                 module.push((
                     path.trim().trim_matches('"').trim().to_owned(),
@@ -54,27 +70,20 @@ pub extern "system" fn Agent_OnLoad(
                     }),
                 ));
             }
+            (Some(path), None) => {
+                let module = path.trim().trim_matches('"').trim().to_owned();
+                log(&format!("Loading {module} in blocking way"));
+                load(module);
+            }
             _ => (),
         }
     }
 
-    for (mut module, delay) in module.into_iter() {
+    for (module, delay) in module.into_iter() {
         std::thread::spawn(move || {
             log(&format!("{module} will load after {delay}ms"));
             std::thread::sleep(Duration::from_millis(delay));
-            module.push('\0');
-            let h = unsafe {
-                windows_sys::Win32::System::LibraryLoader::LoadLibraryA(module.as_ptr().cast())
-            };
-            module.pop();
-            if h.is_null() {
-                log(&format!(
-                    "LoadLibrary failed for {module}: {}",
-                    std::io::Error::last_os_error()
-                ));
-            } else {
-                log(&format!("Module {module} loaded, handle: {h:p}"));
-            }
+            load(module);
         });
     }
     0
